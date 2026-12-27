@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rishi Jain Auction</title>
+<style>
+:root{--bg:#101526;--panel:#1a2340;--muted:#aeb9d5;--gold:#ffc857;--blue:#65b8ff;--green:#63dfa1}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#26365f,#101526 55%);color:#f7f8ff;font:16px system-ui,Arial,sans-serif;min-height:100vh}
+main{max-width:900px;margin:auto;padding:20px}.hero{text-align:center;padding:20px 10px}.hero h1{font-size:clamp(2rem,7vw,3.4rem);margin:0;color:var(--gold);letter-spacing:1px}.hero p{color:var(--muted);margin:8px}
+.card{background:#1a2340eF;border:1px solid #ffffff20;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 12px 30px #0003}
+h2{margin:0 0 12px}label{display:block;color:var(--muted);font-size:.9rem;margin:8px 0 5px}
+input,button{font:inherit;border-radius:11px;padding:12px;border:1px solid #ffffff30}
+input{width:100%;background:#111a30;color:white}
+button{background:var(--gold);color:#211a09;font-weight:800;border:0;cursor:pointer}
+button.secondary{background:#30466e;color:white}button.green{background:var(--green);color:#082518}button:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:130px}.hidden{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#111a30;padding:13px;border-radius:13px}.stat strong{display:block;font-size:1.5rem;color:var(--green)}
+.tag{display:inline-block;padding:5px 9px;border-radius:20px;background:#34476e;color:#dceaff;font-size:.8rem}
+.teacher{text-align:center;padding:16px}.teacher .name{font-size:clamp(1.4rem,5vw,2rem);font-weight:850;margin:8px 0}.price{font-size:2.7rem;font-weight:900;color:var(--gold)}
+.players{display:grid;grid-template-columns:1fr 1fr;gap:10px}.player{padding:12px;border-radius:13px;background:#111a30}.player.active{outline:2px solid var(--gold)}
+.small{font-size:.88rem;color:var(--muted)}.teamlist{margin:6px 0 0;padding-left:18px;color:#dbe4ff}
+#notice{color:var(--gold);min-height:24px}.foot{color:#8995b3;font-size:.8rem;text-align:center;padding:20px}
+@media(max-width:520px){main{padding:12px}.card{padding:14px}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body><main>
+<header class="hero"><h1>🏆 RISHI JAIN AUCTION</h1><p>TEACHER PREMIER LEAGUE · LIVE MULTIPLAYER</p><span class="tag">RISHI vs FRIEND</span></header>
+
+<section class="card" id="setup">
+<h2>Enter the auction</h2>
+<label>Your display name</label><input id="displayName" maxlength="18" placeholder="Rishi / Friend">
+<div class="row" style="margin-top:12px"><button id="createBtn">Create room</button><button class="secondary" id="joinBtn">Join room</button></div>
+<div id="joinArea" class="hidden"><label>Room code from your friend</label><input id="roomInput" maxlength="6" placeholder="e.g. A7K9Q2" style="text-transform:uppercase"><button class="secondary" id="confirmJoin" style="margin-top:10px;width:100%">Join this room</button></div>
+<p class="small">Both players open this same website on their own phones. One creates a room and shares its code.</p>
+</section>
+
+<section class="card hidden" id="lobby">
+<div class="row" style="align-items:center"><div><h2>Room <span id="roomCode"></span></h2><div class="small">Share this code with your friend</div></div><button class="secondary" id="copyCode">Copy code</button></div>
+<div class="players" id="lobbyPlayers" style="margin-top:14px"></div>
+<p id="lobbyStatus" class="small">Waiting for second player…</p>
+<button id="startBtn" class="green hidden" style="width:100%">Start auction</button>
+</section>
+
+<section class="card hidden" id="game">
+<div class="row" style="justify-content:space-between;align-items:center"><h2>Live Auction</h2><span class="tag" id="roundTag">Round 1 / 12</span></div>
+<div class="stats" id="budgetStats"></div>
+<div class="card teacher" style="background:#111a30">
+<span class="tag" id="rankTag">RANK 1 · PREMIUM</span>
+<div class="name" id="teacherName">Teacher</div><div class="small" id="subjectName">Subject</div>
+<div class="price" id="currentBid">₹5 Cr</div><div class="small" id="bidBy">Base price</div>
+</div>
+<div class="row">
+<button id="bidBtn">BID + ₹1 Cr</button><button class="secondary" id="sellBtn">SOLD!</button>
+</div>
+<p class="small" id="gameHint">Highest bidder wins when the host presses SOLD.</p>
+<div class="players" id="gamePlayers" style="margin-top:12px"></div>
+<div class="row" style="margin-top:12px"><button class="secondary" id="nextBtn">Next teacher</button><button class="secondary" id="copyInvite">Copy room code</button></div>
+</section>
+
+<section class="card hidden" id="results">
+<h2>🏁 Auction results</h2><div id="winnerText" class="teacher"></div><div id="finalTeams"></div>
+<button id="newGameBtn" style="width:100%;margin-top:12px">Play again (new room)</button>
+</section>
+<p id="notice"></p>
+<div class="foot">Friendly school game · Virtual credits only · Be respectful to teachers.</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* PASTE YOUR FIREBASE WEB CONFIG HERE (see README). */
+const firebaseConfig = {
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  databaseURL: "https://PASTE_PROJECT_ID-default-rtdb.firebaseio.com",
+  projectId: "PASTE_PROJECT_ID",
+  appId: "PASTE_APP_ID"
+};
+const $=id=>document.getElementById(id);
+const teachers=[
+ {subject:"Mathematics",name:"Bhavana",rank:1,base:8},
+ {subject:"Science",name:"Rakesh Kumar Meena",rank:1,base:8},
+ {subject:"Science",name:"Surendra Gautam",rank:1,base:8},
+ {subject:"Science",name:"Yatendra Sir",rank:1,base:8},
+ {subject:"Social Science",name:"Ajad Kumar Chaurasiya",rank:1,base:8},
+ {subject:"Social Science",name:"Hemant Nagar",rank:1,base:8},
+ {subject:"English",name:"Rakesh Kumar Balai",rank:1,base:8},
+ {subject:"Hindi",name:"Manoj Kumar Gupta",rank:1,base:8},
+ {subject:"Sanskrit",name:"Shrikant Sharma",rank:1,base:8},
+ {subject:"Art Education",name:"Ramraj Nagar",rank:2,base:3},
+ {subject:"Artificial Intelligence",name:"Shilpa Dahiya",rank:2,base:3},
+ {subject:"Vocational Education",name:"Nitesh Kumar Gupta",rank:2,base:3}
+];
+let auth,db,uid,roomRef,roomCode="",isHost=false,localName="";
+const notice=t=>{$("notice").textContent=t;};
+function ready(){if(!firebaseConfig.apiKey.startsWith("AIza")||firebaseConfig.projectId.startsWith("PASTE")){notice("Setup needed: add your Firebase config first. Follow README.md.");return false;}return true;}
+async function init(){if(!ready())return false;if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.database();const cred=await auth.signInAnonymously();uid=cred.user.uid;return true;}
+function show(id){$(id).classList.remove("hidden")}function hide(id){$(id).classList.add("hidden")}
+function makeCode(){return Math.random().toString(36).slice(2,8).toUpperCase();}
+function player(name){return {uid,name,budget:100,team:[]};}
+function getMe(s){return s.players?.[uid]}
+function playerCards(s,target){const p=s.players||{};$(target).innerHTML=Object.values(p).map(x=>`<div class="player ${s.auction?.highestUid===x.uid?"active":""}"><b>${escapeHtml(x.name)}</b><div><strong>₹${x.budget} Cr</strong></div><div class="small">Won: ${x.team.length}</div></div>`).join("");}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function createRoom(){localName=$("displayName").value.trim()||"Rishi";if(!await init())return;isHost=true;roomCode=makeCode();roomRef=db.ref("rooms/"+roomCode);const order=teachers.map((_,i)=>i).sort(()=>Math.random()-.5);await roomRef.set({hostUid:uid,status:"lobby",order,index:0,players:{[uid]:player(localName)},auction:null,createdAt:Date.now()});enterRoom();}
+async function joinRoom(){localName=$("displayName").value.trim()||"Friend";if(!await init())return;roomCode=$("roomInput").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(roomCode)){notice("Enter a valid 6-character room code.");return;}roomRef=db.ref("rooms/"+roomCode);const snap=await roomRef.once("value");if(!snap.exists()){notice("Room not found. Check the code.");return;}const s=snap.val();if(s.status!=="lobby"||Object.keys(s.players||{}).length>=2){notice("This room is already full or started.");return;}await roomRef.child("players/"+uid).set(player(localName));enterRoom();}
+function enterRoom(){hide("setup");show("lobby");$("roomCode").textContent=roomCode;roomRef.on("value",snap=>{if(!snap.exists()){notice("Room closed.");return;}const s=snap.val();render(s);});}
+function render(s){$("lobbyPlayers").innerHTML=Object.values(s.players||{}).map(p=>`<div class="player"><b>${escapeHtml(p.name)}</b><div class="small">${p.uid===s.hostUid?"Host":"Player"}</div></div>`).join("");const count=Object.keys(s.players||{}).length;$("lobbyStatus").textContent=count===2?"Both players connected. Host can start!":"Waiting for second player…";if(uid===s.hostUid&&count===2&&s.status==="lobby")show("startBtn");else hide("startBtn");
+if(s.status==="playing"){hide("lobby");show("game");hide("results");renderGame(s);}
+if(s.status==="finished"){hide("lobby");hide("game");show("results");renderResults(s);}
+}
+function currentTeacher(s){return teachers[s.order[s.index]];}
+async function startGame(){const snap=await roomRef.once("value"),s=snap.val();if(uid!==s.hostUid||Object.keys(s.players).length!==2)return;const t=currentTeacher(s);await roomRef.update({status:"playing",auction:{teacherIndex:s.order[s.index],highestBid:t.base,highestUid:null,base:t.base,sold:false}});}
+function renderGame(s){const t=teachers[s.auction.teacherIndex];$("roundTag").textContent=`Round ${s.index+1} / ${teachers.length}`;$("rankTag").textContent=`RANK ${t.rank} · ${t.rank===1?"PREMIUM":"SPECIAL"}`;$("teacherName").textContent=t.name;$("subjectName").textContent=t.subject;$("currentBid").textContent=`₹${s.auction.highestBid} Cr`;$("bidBy").textContent=s.auction.highestUid?`Highest bid: ${s.players[s.auction.highestUid]?.name||"Player"}`:`Base price · ₹${t.base} Cr`;
+$("budgetStats").innerHTML=Object.values(s.players).map(p=>`<div class="stat"><span class="small">${escapeHtml(p.name)}'s purse</span><strong>₹${p.budget} Cr</strong></div>`).join("");
+playerCards(s,"gamePlayers");const me=getMe(s),canBid=!s.auction.sold&&me&&me.budget>=s.auction.highestBid+1&&s.auction.highestUid!==uid;$("bidBtn").disabled=!canBid;$("sellBtn").disabled=uid!==s.hostUid||s.auction.sold||!s.auction.highestUid;$("nextBtn").disabled=uid!==s.hostUid||!s.auction.sold;
+$("gameHint").textContent=s.auction.sold?"Teacher sold! Host can move to next teacher.":(s.auction.highestUid===uid?"You are currently the highest bidder.":"Tap BID to offer ₹1 Cr more.");}
+async function bid(){await roomRef.transaction(s=>{if(!s||s.status!=="playing"||s.auction.sold)return s;const me=s.players[uid];if(!me||me.budget<s.auction.highestBid+1||s.auction.highestUid===uid)return; s.auction.highestBid+=1;s.auction.highestUid=uid;return s;});}
+async function sell(){await roomRef.transaction(s=>{if(!s||uid!==s.hostUid||s.auction.sold||!s.auction.highestUid)return s;const p=s.players[s.auction.highestUid];if(!p||p.budget<s.auction.highestBid)return s;p.budget-=s.auction.highestBid;p.team.push({name:teachers[s.auction.teacherIndex].name,subject:teachers[s.auction.teacherIndex].subject,price:s.auction.highestBid});s.auction.sold=true;return s;});}
+async function nextTeacher(){const snap=await roomRef.once("value"),s=snap.val();if(uid!==s.hostUid||!s.auction.sold)return;if(s.index+1>=teachers.length){await roomRef.update({status:"finished"});return;}const nextIndex=s.index+1,t=teachers[s.order[nextIndex]];await roomRef.update({index:nextIndex,auction:{teacherIndex:s.order[nextIndex],highestBid:t.base,highestUid:null,base:t.base,sold:false}});}
+function renderResults(s){const ps=Object.values(s.players);const sorted=[...ps].sort((a,b)=>b.team.length-a.team.length||a.budget-b.budget);$("winnerText").innerHTML=`<div class="price">🏆 ${escapeHtml(sorted[0].name)}</div><div class="small">Winner by number of teachers won (tie-breaker: lower remaining budget)</div>`;$("finalTeams").innerHTML=ps.map(p=>`<div class="card"><h3>${escapeHtml(p.name)} · ${p.team.length} teachers</h3><div class="small">Remaining: ₹${p.budget} Cr</div><ul class="teamlist">${p.team.map(t=>`<li>${escapeHtml(t.name)} — ${escapeHtml(t.subject)} (₹${t.price} Cr)</li>`).join("")||"<li>No teachers won</li>"}</ul></div>`).join("");}
+$("createBtn").onclick=createRoom;$("joinBtn").onclick=()=>show("joinArea");$("confirmJoin").onclick=joinRoom;$("startBtn").onclick=startGame;$("bidBtn").onclick=bid;$("sellBtn").onclick=sell;$("nextBtn").onclick=nextTeacher;$("copyCode").onclick=()=>navigator.clipboard.writeText(roomCode).then(()=>notice("Room code copied!"));$("copyInvite").onclick=()=>navigator.clipboard.writeText(roomCode).then(()=>notice("Room code copied!"));$("newGameBtn").onclick=()=>location.reload();
+</script></body></html>
